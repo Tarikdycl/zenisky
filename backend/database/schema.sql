@@ -49,3 +49,61 @@ CREATE TABLE IF NOT EXISTS event_people (
     FOREIGN KEY (event_id) REFERENCES events(id),
     FOREIGN KEY (person_id) REFERENCES people(id)
 );
+
+CREATE TABLE IF NOT EXISTS organizations (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    type TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS person_affiliations (
+    id INTEGER PRIMARY KEY,
+    person_id INTEGER NOT NULL,
+    organization_id INTEGER,
+    status TEXT NOT NULL,
+    role TEXT,
+    field TEXT,
+    education_year INTEGER,
+    start_date TEXT,
+    end_date TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (person_id) REFERENCES people(id),
+    FOREIGN KEY (organization_id) REFERENCES organizations(id)
+);
+CREATE TABLE IF NOT EXISTS astrology (
+    person_id INTEGER PRIMARY KEY,
+    birth_date TEXT,
+    birth_time TEXT,
+    birth_place TEXT,
+    sun_sign TEXT,
+    moon_sign TEXT,
+    rising_sign TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (person_id) REFERENCES people(id)
+);
+
+CREATE TABLE IF NOT EXISTS numerology (
+    person_id INTEGER PRIMARY KEY,
+    life_path_number INTEGER,
+    soul_urge_number INTEGER,
+    expression_number INTEGER,
+    personality_number INTEGER,
+    birthday_number INTEGER,
+    calculation_method TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (person_id) REFERENCES people(id)
+);
+
+CREATE TABLE IF NOT EXISTS numerology_years (
+    person_id INTEGER NOT NULL,
+    year INTEGER NOT NULL,
+    personal_year INTEGER NOT NULL,
+
+    PRIMARY KEY (person_id, year),
+
+    FOREIGN KEY (person_id) REFERENCES people(id)
+);
