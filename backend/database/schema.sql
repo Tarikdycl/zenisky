@@ -107,3 +107,78 @@ CREATE TABLE IF NOT EXISTS numerology_years (
 
     FOREIGN KEY (person_id) REFERENCES people(id)
 );
+CREATE TABLE IF NOT EXISTS projects (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'planned',
+    start_date TEXT,
+    target_date TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    description TEXT,
+    category_id INTEGER NOT NULL,
+    project_id INTEGER,
+    note_id INTEGER,
+    priority INTEGER NOT NULL DEFAULT 2
+        CHECK (priority BETWEEN 1 AND 3),
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN (
+            'pending', 'in_progress',
+            'completed', 'cancelled'
+        )),
+    due_at TEXT,
+    completed_at TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (category_id) REFERENCES categories(id),
+    FOREIGN KEY (project_id) REFERENCES projects(id),
+    FOREIGN KEY (note_id) REFERENCES notes(id)
+);
+CREATE TABLE IF NOT EXISTS network_contacts (
+    person_id INTEGER PRIMARY KEY,
+    meeting_context TEXT,
+    last_contact_at TEXT,
+    next_follow_up_at TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (person_id) REFERENCES people(id)
+);
+
+CREATE TABLE IF NOT EXISTS tags (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS note_tags (
+    note_id INTEGER NOT NULL,
+    tag_id INTEGER NOT NULL,
+
+    PRIMARY KEY (note_id, tag_id),
+
+    FOREIGN KEY (note_id) REFERENCES notes(id),
+    FOREIGN KEY (tag_id) REFERENCES tags(id)
+);
+
+CREATE TABLE IF NOT EXISTS note_people (
+    note_id INTEGER NOT NULL,
+    person_id INTEGER NOT NULL,
+
+    PRIMARY KEY (note_id, person_id),
+
+    FOREIGN KEY (note_id) REFERENCES notes(id),
+    FOREIGN KEY (person_id) REFERENCES people(id)
+);
+CREATE TABLE IF NOT EXISTS note_events (
+    note_id INTEGER NOT NULL,
+    event_id INTEGER NOT NULL,
+
+    PRIMARY KEY (note_id, event_id),
+
+    FOREIGN KEY (note_id) REFERENCES notes(id),
+    FOREIGN KEY (event_id) REFERENCES events(id)
+);
