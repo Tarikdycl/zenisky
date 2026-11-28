@@ -46,7 +46,18 @@
     .note button { padding: 3px 7px; background: transparent; color: #91a995; font-size: 11px; }
     .section-heading { display: flex; justify-content: space-between; align-items: baseline; }
     #search { margin-bottom: 5px; }
-    #status { min-height: 18px; }
+    #status, #connection-status { min-height: 18px; }
+    [hidden] { display: none !important; }
+    :disabled { opacity: .5; cursor: not-allowed; }
+    .access-row { display: flex; align-items: center; gap: 10px; }
+    .access-row input { flex: 1; }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .header-actions button { padding: 5px 8px; font-size: 12px; }
+    .notes-actions { display: flex; gap: 10px; align-items: center; }
+    .notes-actions button { padding: 3px 8px; font-size: 11px; }
+    @media (max-width: 480px) {
+      .access-row { flex-direction: column; align-items: stretch; }
+    }
     footer { border-top: 1px solid #263a2c; margin-top: 36px; padding-top: 12px; }
     @media (max-width: 480px) {
       main { padding: 24px 15px 40px; }
@@ -62,8 +73,22 @@
   <main>
     <header>
       <div><h1>zenisky.</h1><p class="muted">Your private workspace</p></div>
-      <span class="badge">Demo mode</span>
+      <div class="header-actions">
+        <span class="badge" id="connection-badge">Locked</span>
+        <button id="lock" type="button" hidden>Lock</button>
+      </div>
     </header>
+
+    <section class="panel" id="access-panel">
+      <h2>Unlock workspace</h2>
+      <form id="access" autocomplete="off" method="post">
+        <div class="access-row">
+          <input id="api-key" type="password" placeholder="Development API key" aria-label="Development API key" autocomplete="off" spellcheck="false" required disabled>
+          <button id="unlock" class="primary" type="submit" disabled>Unlock</button>
+        </div>
+        <p class="muted" id="connection-status" role="status">Use the FastAPI port forwarded through SSH. Your key is kept only in this page's memory.</p>
+      </form>
+    </section>
 
     <section aria-label="System overview">
       <div class="section-heading"><h2>System</h2><span class="muted">Sample readings</span></div>
@@ -76,90 +101,133 @@
 
     <section class="panel">
       <h2>Quick capture</h2>
-      <form id="capture">
-        <textarea name="content" placeholder="Write anything. Zenisky will organize it." aria-label="Your note" required maxlength="4000"></textarea>
+      <form id="capture" method="post" autocomplete="off">
+        <textarea name="content" placeholder="Write anything. Zenisky will organize it." aria-label="Your note" required maxlength="4000" disabled></textarea>
         <div class="capture-footer">
-          <span class="muted">Auto-classify · local rules demo</span>
-          <button class="primary" type="submit">Capture</button>
+          <span class="muted">Auto-classify · local Python rules</span>
+          <button class="primary" type="submit" disabled>Capture</button>
         </div>
-        <p class="muted" id="status" role="status">No title or category needed. Demo notes reset on refresh.</p>
+        <p class="muted" id="status" role="status">Unlock the workspace to capture notes.</p>
       </form>
     </section>
 
     <section class="panel">
-      <div class="section-heading"><h2>Notes</h2><span class="muted" id="count"></span></div>
-      <input id="search" type="search" placeholder="Search notes..." aria-label="Search notes">
+      <div class="section-heading"><h2>Notes</h2><div class="notes-actions"><span class="muted" id="count"></span><button id="refresh" type="button" disabled>Refresh</button></div></div>
+      <input id="search" type="search" placeholder="Search notes..." aria-label="Search notes" disabled>
       <div id="notes"></div>
     </section>
-    <footer class="muted">Zenisky v0.1 · Local preview · No backend connection or real personal data.</footer>
+    <footer class="muted">Zenisky v0.2 · SSH development access only · Notes stored on your Raspberry Pi.</footer>
   </main>
   <script>
-    // Prototype only: deterministic local rules, not a trained AI model.
-    const rules = {
-      "AI-ML": ["machine learning","ai","ml","cnn","neural network","embedding","model training","pytorch","tensorflow","scikit learn","yapay zeka","sinir agi"],
-      "Academics": ["mtsu","school","assignment","homework","exam","lecture","course","discrete","odev","sinav","ders","universite","bfs","dfs"],
-      "Projects": ["project","proje","github","zenisky","leetcode","repository","fastapi","backend","frontend","coding","bug fix","uygulama"],
-      "Life Admin": ["insurance","sigorta","tesla","car","araba","randevu","appointment","rent","kira","fatura","repair","tamir"],
-      "Finance": ["finance","budget","bank","investment","salary","yatirim","butce","maas","finans","birikim"],
-      "Psychology": ["psychology","psikoloji","behavior","davranis","emotion","duygu","cognitive","anxiety","anksiyete"],
-      "People": ["met someone","met with","tanistim","gorusme","friend","arkadas","kisi"],
-      "Networking": ["networking","linkedin","connection","mentor","network event","baglanti"],
-      "Business": ["business","customer","client","startup","musteri","sirket","pazarlama"],
-      "Career": ["internship","staj","resume","interview","job application","is basvurusu","mulakat"],
-      "Goals": ["goal","hedef","milestone","resolution"],
-      "Ideas": ["idea","fikir","what if","acaba","maybe we could"],
-      "Journal": ["dear diary","journal","gunluk","bugun hissettim"],
-      "Events": ["conference","event","konferans","etkinlik","meeting","toplanti"],
-      "Observations": ["observation","gozlem","noticed","fark ettim"],
-      "Thoughts": ["thought","dusunce","i think","bence","dusunuyorum"]
-    };
+    // No API key or personal notes embedded in source, localStorage, or cookies.
+    // Real notes are available only through the locally forwarded FastAPI origin.
+    const localAccess = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
+      && ["http:", "https:"].includes(location.protocol);
+    let apiKey = "";
+    let notes = [];
+    let epoch = 0;
+    let busy = false;
 
-    function normalize(text) {
-      return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9]+/g, " ").trim();
-    }
-
-    function classifyNote(text) {
-      const normalized = " " + normalize(text) + " ";
-      const ranked = Object.entries(rules).map(([category, words]) => ({
-        category,
-        score: words.reduce((score, word) => score + Number(normalized.includes(" " + normalize(word) + " ")), 0)
-      })).sort((a, b) => b.score - a.score);
-      // Unclear or overlapping notes go to Inbox rather than being sorted incorrectly.
-      return ranked[0].score > 0 && ranked[0].score > ranked[1].score
-        ? ranked[0].category : "Inbox";
-    }
-
-    function titleFromText(text) {
-      const firstLine = text.trim().split(/\r?\n/)[0];
-      return firstLine.length > 65 ? firstLine.slice(0, 62).trimEnd() + "..." : firstLine;
-    }
-
-    function createNote(text, id) {
-      return { id, title: titleFromText(text), content: text, category: classifyNote(text), createdAt: new Date().toISOString() };
-    }
-
-    // In-memory demo notes. Nothing is sent to the backend or stored after refresh.
-    let notes = [
-      createNote("Build Zenisky: organize notes and improve the backend.", 2),
-      createNote("MTSU discrete exam: review graph algorithms, BFS and DFS.", 1)
-    ];
-    let nextId = 3;
+    const access = document.querySelector("#access");
+    const keyInput = document.querySelector("#api-key");
+    const unlockButton = document.querySelector("#unlock");
+    const accessPanel = document.querySelector("#access-panel");
+    const connectionStatus = document.querySelector("#connection-status");
+    const connectionBadge = document.querySelector("#connection-badge");
+    const lockButton = document.querySelector("#lock");
     const form = document.querySelector("#capture");
+    const contentInput = form.querySelector("textarea");
+    const captureButton = form.querySelector("button[type=submit]");
+    const status = document.querySelector("#status");
     const search = document.querySelector("#search");
     const list = document.querySelector("#notes");
+    const refreshButton = document.querySelector("#refresh");
+
+    function syncControls() {
+      const unlocked = Boolean(apiKey);
+      accessPanel.hidden = unlocked;
+      lockButton.hidden = !unlocked;
+      connectionBadge.textContent = unlocked ? "Connected" : "Locked";
+      keyInput.disabled = !localAccess || busy;
+      unlockButton.disabled = !localAccess || busy;
+      contentInput.disabled = !unlocked || busy;
+      captureButton.disabled = !unlocked || busy;
+      search.disabled = !unlocked;
+      refreshButton.disabled = !unlocked || busy;
+      list.querySelectorAll("button").forEach(button => {
+        button.disabled = !unlocked || busy;
+      });
+    }
+
+    function lock(message = "Workspace locked.") {
+      epoch++;
+      apiKey = "";
+      notes = [];
+      busy = false;
+      keyInput.value = "";
+      form.reset();
+      search.value = "";
+      connectionStatus.textContent = message;
+      status.textContent = "Unlock the workspace to capture notes.";
+      renderNotes();
+      syncControls();
+    }
+
+    async function request(path, options = {}, key = apiKey) {
+      if (!localAccess || !key) throw new Error("Unlock through the SSH-forwarded FastAPI port.");
+      const headers = { "X-Zenisky-Key": key };
+      if (options.body !== undefined) headers["Content-Type"] = "application/json";
+      const response = await fetch(path, {
+        method: options.method || "GET",
+        body: options.body,
+        headers,
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        referrerPolicy: "no-referrer"
+      });
+      if (!response.ok) {
+        const messages = {
+          401: "Invalid or expired development key.",
+          403: "Access denied.",
+          404: "Endpoint not found. Open the FastAPI port, not the old static server.",
+          422: "Invalid note. Enter non-empty text up to 4000 characters.",
+          503: "Server configuration is incomplete."
+        };
+        const error = new Error(messages[response.status] || "Request failed (HTTP " + response.status + ").");
+        error.status = response.status;
+        throw error;
+      }
+      return response.json();
+    }
+
+    function normalize(text) {
+      return String(text).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
+    }
+
+    function showDate(value) {
+      if (!value) return "";
+      const raw = String(value);
+      // CURRENT_TIMESTAMP in SQLite is UTC without a timezone suffix.
+      const stamped = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(raw)
+        ? raw.replace(" ", "T") + "Z" : raw;
+      const date = new Date(stamped);
+      return Number.isNaN(date.getTime()) ? raw : date.toLocaleString();
+    }
 
     function renderNotes() {
       list.replaceChildren();
-      const query = normalize(search.value);
+      const query = normalize(search.value.trim());
       const results = notes.filter(note =>
         normalize(note.title + " " + note.content + " " + note.category).includes(query)
       );
-      document.querySelector("#count").textContent = results.length + " notes";
-      if (!results.length) {
+      document.querySelector("#count").textContent = apiKey ? results.length + " notes" : "";
+      if (!apiKey || !results.length) {
         const empty = document.createElement("p");
         empty.className = "muted note";
-        empty.textContent = "No matching notes.";
+        empty.textContent = apiKey ? "No matching notes." : "Unlock to see your notes.";
         list.append(empty);
+        return;
       }
 
       const groups = new Map();
@@ -183,16 +251,15 @@
           const title = document.createElement("h3");
           title.textContent = note.title;
           const remove = document.createElement("button");
+          remove.type = "button";
           remove.textContent = "Remove";
+          remove.disabled = busy;
           remove.setAttribute("aria-label", "Remove " + note.title);
-          remove.addEventListener("click", () => {
-            notes = notes.filter(item => item.id !== note.id);
-            renderNotes();
-          });
+          remove.addEventListener("click", () => deleteNote(note));
           heading.append(title, remove);
           const meta = document.createElement("small");
           meta.className = "muted";
-          meta.textContent = new Date(note.createdAt).toLocaleString();
+          meta.textContent = showDate(note.created_at);
           const content = document.createElement("p");
           content.textContent = note.content;
           article.append(heading, meta, content);
@@ -202,20 +269,135 @@
       }
     }
 
-    form.addEventListener("submit", event => {
+    function reportError(error, target) {
+      if (error.status === 401 || error.status === 403) {
+        lock(error.message);
+      } else {
+        target.textContent = error.message || "Connection failed.";
+      }
+    }
+
+    async function loadNotes(currentEpoch) {
+      const result = await request("/notes");
+      if (!Array.isArray(result)) throw new Error("Unexpected response from the notes API.");
+      if (currentEpoch === epoch) {
+        notes = result;
+        renderNotes();
+      }
+    }
+
+    access.addEventListener("submit", async event => {
       event.preventDefault();
-      const data = new FormData(form);
-      const content = String(data.get("content")).trim();
+      if (busy || !localAccess) return;
+      const candidate = keyInput.value.trim();
+      keyInput.value = "";
+      if (!candidate) return;
+      const currentEpoch = ++epoch;
+      busy = true;
+      syncControls();
+      connectionStatus.textContent = "Connecting...";
+      try {
+        const result = await request("/notes", {}, candidate);
+        if (!Array.isArray(result)) throw new Error("Unexpected notes response.");
+        if (currentEpoch !== epoch) return;
+        apiKey = candidate;
+        notes = result;
+        status.textContent = "Ready. Write anything; Zenisky will organize it.";
+        renderNotes();
+      } catch (error) {
+        if (currentEpoch === epoch) reportError(error, connectionStatus);
+      } finally {
+        if (currentEpoch === epoch) {
+          busy = false;
+          syncControls();
+          if (apiKey) contentInput.focus();
+        }
+      }
+    });
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!apiKey || busy) return;
+      const content = contentInput.value.trim();
       if (!content) return;
-      const note = createNote(content, nextId++);
-      notes.unshift(note);
-      form.reset();
-      search.value = "";
-      document.querySelector("#status").textContent = "Captured → " + note.category + (note.category === "Inbox" ? " · Needs review" : "");
-      renderNotes();
+      const currentEpoch = epoch;
+      busy = true;
+      syncControls();
+      status.textContent = "Classifying and saving...";
+      try {
+        const result = await request("/notes/capture", {
+          method: "POST",
+          body: JSON.stringify({ content })
+        });
+        if (currentEpoch !== epoch) return;
+        form.reset();
+        search.value = "";
+        status.textContent = "Saved to " + result.category + (result.category === "Inbox" ? " · Needs review" : "");
+        try {
+          await loadNotes(currentEpoch);
+        } catch (error) {
+          if (currentEpoch !== epoch) return;
+          if (error.status === 401 || error.status === 403) reportError(error, status);
+          else status.textContent = "Note saved, but the list could not refresh. Use Refresh.";
+        }
+      } catch (error) {
+        if (currentEpoch === epoch) reportError(error, status);
+      } finally {
+        if (currentEpoch === epoch) {
+          busy = false;
+          syncControls();
+        }
+      }
+    });
+
+    async function deleteNote(note) {
+      if (!apiKey || busy || !window.confirm("Permanently delete this note?")) return;
+      const currentEpoch = epoch;
+      busy = true;
+      syncControls();
+      try {
+        await request("/notes/" + encodeURIComponent(note.id), { method: "DELETE" });
+        if (currentEpoch !== epoch) return;
+        notes = notes.filter(item => item.id !== note.id);
+        renderNotes();
+        status.textContent = "Note deleted.";
+      } catch (error) {
+        if (currentEpoch === epoch) reportError(error, status);
+      } finally {
+        if (currentEpoch === epoch) {
+          busy = false;
+          syncControls();
+        }
+      }
+    }
+
+    refreshButton.addEventListener("click", async () => {
+      if (!apiKey || busy) return;
+      const currentEpoch = epoch;
+      busy = true;
+      syncControls();
+      try {
+        await loadNotes(currentEpoch);
+        if (currentEpoch === epoch) status.textContent = "Notes refreshed.";
+      } catch (error) {
+        if (currentEpoch === epoch) reportError(error, status);
+      } finally {
+        if (currentEpoch === epoch) {
+          busy = false;
+          syncControls();
+        }
+      }
     });
     search.addEventListener("input", renderNotes);
+    lockButton.addEventListener("click", () => lock());
+    // If the page goes into the browser back/forward cache, discard private data.
+    window.addEventListener("pagehide", () => lock());
+    window.addEventListener("pageshow", event => { if (event.persisted) lock(); });
+    if (!localAccess) {
+      connectionStatus.textContent = "Real notes are disabled on this address. Use localhost via SSH port forwarding; LAN access will be enabled after secure login and HTTPS.";
+    }
     renderNotes();
+    syncControls();
   </script>
 </body>
 </html>
