@@ -82,3 +82,4 @@ def remove_note(note_id: int):
                         )
 
         return{"message": "Note deleted successfully"}
+

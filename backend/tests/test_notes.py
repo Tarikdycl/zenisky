@@ -1,6 +1,7 @@
 import sqlite3
 import pytest
 
+from sentinel import HONEYTOKEN
 from pathlib import Path
 from contextlib import closing
 from fastapi.testclient import TestClient
@@ -10,6 +11,12 @@ from main import app
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
+    monkeypatch.setenv(
+        "ZENISKY_API_KEY",
+        "test-secret-key"
+    )
+
+    test_db = tmp_path / "test.db"
     test_db = tmp_path / "test.db"
 
     monkeypatch.setattr(connection, "DB_PATH", test_db)
@@ -29,6 +36,9 @@ def client(tmp_path, monkeypatch):
         conn.commit()
 
     with TestClient(app) as test_client:
+        test_client.headers.update({
+            "X-Zenisky-Key": "test-secret-key"
+        })
         yield test_client
 
 
@@ -86,3 +96,32 @@ def test_invalid_note(client):
     })
 
     assert response.status_code == 422
+
+# Security measures
+
+def test_missing_api_key(client):
+    del client.headers["X-Zenisky-Key"]
+    response = client.get("/notes")
+    assert response.status_code == 401
+
+
+def test_invalid_api_key(client):
+    response = client.get(
+        "/notes",
+        headers={"X-Zenisky-Key": "wrong-key"}
+    )
+    assert response.status_code == 401
+
+
+def test_valid_api_key(client):
+    response = client.get("/notes")
+    assert response.status_code == 200
+
+
+def test_honeytoken(client, caplog):
+    response = client.get(
+        "/notes",
+        headers={"X-Zenisky-Key": HONEYTOKEN}
+    )
+    assert response.status_code == 401
+    assert "HONEYTOKEN_TRIGGERED" in caplog.text

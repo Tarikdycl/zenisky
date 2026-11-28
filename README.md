@@ -852,3 +852,22 @@ Run tests:
 
     cd backend
     python -m pytest -v
+
+    ## Zenisky Sentinel
+
+A local-first security monitoring module.
+
+Implemented features:
+- API key authentication
+- Timing-resistant key comparison
+- Honeytoken detection
+- Unauthorized request logging
+- Persistent and rotating security logs
+- Isolated automated security tests
+
+Planned features:
+- Username and password authentication
+- Secure session management
+- Rate limiting
+- Security dashboard
+- Frontend decoy tokens
