@@ -13,9 +13,8 @@
     body { margin: 0; }
     main { max-width: 780px; margin: auto; padding: 30px 24px 48px; }
     header, .actions, .capture-footer, .section-heading, .note-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    header { padding-bottom: 23px; border-bottom: 1px solid var(--border); }
+    header { justify-content: flex-end; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
     h1, h2, h3, p { margin: 0; }
-    h1 { font-size: 23px; letter-spacing: -.9px; font-weight: 650; color: var(--accent); }
     h2 { font-size: clamp(26px, 5vw, 38px); line-height: 1.2; letter-spacing: -1px; font-weight: 600; }
     h3 { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
     .muted { color: var(--muted); font-size: 13px; }
@@ -75,7 +74,6 @@
 <body>
   <main>
     <header>
-      <h1>zenisky</h1>
       <div class="actions">
         <span class="badge" id="connection-badge">Locked</span>
         <button class="ghost" id="home-nav" type="button" hidden>Home</button>
