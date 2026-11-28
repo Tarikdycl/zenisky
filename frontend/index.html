@@ -19,12 +19,12 @@
     h2 { font-size: clamp(26px, 5vw, 38px); line-height: 1.2; letter-spacing: -1px; font-weight: 600; }
     h3 { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
     .muted { color: var(--muted); font-size: 13px; }
-    .eyebrow { color: var(--accent); font: 11px/1.4 ui-monospace, monospace; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 12px; }
+
     section { margin-top: 32px; }
-    .home { margin-top: clamp(54px, 13vh, 118px); }
-    .intro { margin-top: 10px; color: var(--muted); }
+    .home { margin-top: clamp(40px, 10vh, 84px); }
+
     .panel { padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
-    .capture-panel { margin-top: 24px; }
+    .capture-panel { margin-top: 0; padding: 0; background: transparent; border: 0; }
     form { display: grid; gap: 12px; }
     button, input, textarea { font: inherit; color: inherit; border: 1px solid var(--border); background: #111926; border-radius: 8px; padding: 10px 14px; }
     button { cursor: pointer; font-size: 13px; font-weight: 550; transition: background .14s; }
@@ -35,11 +35,13 @@
     .primary:hover:not(:disabled) { background: #a4cef8; }
     .ghost { background: transparent; border-color: transparent; color: var(--muted); }
     input, textarea { width: 100%; min-width: 0; }
-    textarea { min-height: 175px; resize: vertical; background: transparent; border: 0; padding: 8px 4px; font-size: 17px; line-height: 1.65; }
+    textarea { min-height: 220px; resize: vertical; background: var(--surface); border: 1px solid var(--border); padding: 16px; font-size: 16px; line-height: 1.65; }
     textarea::placeholder, input::placeholder { color: #8393aa; }
-    .capture-footer { border-top: 1px solid var(--border); padding-top: 14px; }
-    .browse-link { margin-top: 20px; display: flex; width: 100%; text-align: left; align-items: center; justify-content: space-between; background: var(--surface); padding: 18px; border-radius: 12px; }
-    .browse-link strong { display: block; font-size: 15px; margin-bottom: 4px; }
+    .capture-footer { padding-top: 0; }
+    #status:empty, #browse-status:empty { display: none; }
+    .capture-footer .ghost { padding-left: 0; }
+
+
     .badge { display: inline-flex; align-items: center; color: var(--muted); font-size: 12px; white-space: nowrap; }
     .badge:before { content: ""; width: 6px; height: 6px; background: #7696ba; border-radius: 50%; margin-right: 7px; }
     .access-row { display: flex; gap: 10px; }
@@ -60,7 +62,7 @@
     .metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 12px 0; }
     .metric { border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
     .metric strong { display: block; font-size: 22px; color: var(--muted); font-weight: 500; }
-    footer { margin-top: 45px; text-align: center; }
+
     @media (max-width: 520px) {
       main { padding: 20px 16px 32px; }
       header { gap: 5px; } .actions { gap: 5px; } header button { padding: 7px; }
@@ -73,7 +75,7 @@
 <body>
   <main>
     <header>
-      <h1>zenisky.</h1>
+      <h1>zenisky</h1>
       <div class="actions">
         <span class="badge" id="connection-badge">Locked</span>
         <button class="ghost" id="home-nav" type="button" hidden>Home</button>
@@ -82,39 +84,29 @@
       </div>
     </header>
     <section class="access-panel" id="access-panel">
-      <p class="eyebrow">Private workspace</p>
-      <h2>Unlock Zenisky.</h2>
-      <p class="intro">Your thoughts belong to you.</p>
+      <h2>Unlock</h2>
       <form id="access" autocomplete="off" method="post">
         <div class="access-row">
           <input id="api-key" type="password" placeholder="Development API key" aria-label="Development API key" autocomplete="off" spellcheck="false" required disabled>
           <button id="unlock" class="primary" type="submit" disabled>Unlock</button>
         </div>
-        <p class="muted" id="connection-status" role="status">Use the SSH-forwarded FastAPI port. Your key stays in this page's memory.</p>
+        <p class="muted" id="connection-status" role="status"></p>
       </form>
     </section>
     <section class="home" id="home-view" hidden>
-      <p class="eyebrow">Quick capture</p>
-      <h2>What's on your mind?</h2>
-      <p class="intro">Just write. Zenisky will organize it.</p>
       <div class="panel capture-panel">
         <form id="capture" method="post" autocomplete="off">
           <textarea name="content" placeholder="Take a note..." aria-label="Your note" required maxlength="4000" disabled></textarea>
           <div class="capture-footer">
-            <span class="muted">Automatically categorized · on your Pi</span>
-            <button class="primary" type="submit" disabled>Save note</button>
+            <button class="ghost" id="browse-nav" type="button">Browse</button>
+            <button class="primary" type="submit" disabled>Save</button>
           </div>
           <p class="muted" id="status" role="status"></p>
         </form>
       </div>
-      <button class="browse-link" id="browse-nav" type="button">
-        <span><strong>Browse knowledge</strong><span class="muted">Find your notes, ideas and observations.</span></span><span aria-hidden="true">↗</span>
-      </button>
     </section>
     <section id="browse-view" hidden>
-      <p class="eyebrow">Knowledge</p>
-      <h2>Your vault.</h2>
-      <p class="intro">Everything you've captured, organized.</p>
+      <h2>Browse</h2>
       <div class="toolbar">
         <input id="search" type="search" placeholder="Search notes..." aria-label="Search notes" disabled>
         <button id="refresh" type="button" disabled>Refresh</button>
@@ -128,8 +120,7 @@
       <div id="notes"></div>
     </section>
     <section id="settings-view" hidden>
-      <p class="eyebrow">Workspace</p>
-      <h2>Settings.</h2>
+      <h2>Settings</h2>
       <div class="panel settings-panel">
         <h3>Raspberry Pi</h3>
         <div class="metrics">
@@ -144,7 +135,6 @@
         <p class="muted">API key authentication via local SSH-forwarded access. The key is held in memory until you lock or leave this page. Security logs remain on the Pi.</p>
       </div>
     </section>
-    <footer class="muted">Zenisky · Private by design</footer>
   </main>
   <script>
     // No API key or personal notes embedded in source, localStorage, or cookies.
