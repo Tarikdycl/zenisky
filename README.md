@@ -29,7 +29,7 @@ unified relational database.
 | Operating System | Raspberry Pi OS 64-bit | Ready |
 | Database | SQLite | Implemented |
 | Database Access | Python sqlite3 | Implemented |
-| Backend API | FastAPI | Planned |
+| Backend API | FastAPI | Implemented |
 | Frontend | Responsive web interface | Planned |
 | Web Server | Nginx | Installed |
 | AI/ML | Local NLP and embeddings | Planned |
@@ -296,6 +296,40 @@ Planned capabilities:
 - Local question answering
 - Personalized knowledge retrieval
 
+## REST API
+
+Zenisky exposes its database operations through FastAPI.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | /health | Check API status |
+| GET | /categories | Retrieve categories |
+| GET | /notes | Retrieve notes |
+| POST | /notes | Create a note |
+| PUT | /notes/{note_id} | Update a note |
+| DELETE | /notes/{note_id} | Delete a note |
+
+```mermaid
+flowchart TD
+    A[Client] --> B[FastAPI]
+    B --> C[Pydantic Validation]
+    C --> D[CRUD Functions]
+    D --> E[SQLite Database]
+```
+
+### Run the API
+
+```bash
+source .venv/bin/activate
+cd backend
+uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+Interactive API documentation is available at `/docs`.
+
+The API is currently restricted to localhost.
+Authentication, encryption and functional testing are pending.
+
 ## Development Roadmap
 
 ### Phase 1 — Infrastructure
@@ -320,12 +354,16 @@ Planned capabilities:
 
 ### Phase 3 — Backend Development
 
-- [ ] FastAPI setup
-- [ ] REST API endpoints
-- [ ] Data validation
-- [ ] Error handling
+- [x] Python virtual environment
+- [x] Dependency management
+- [x] FastAPI setup
+- [x] REST API endpoints
+- [x] Pydantic data validation
+- [x] Initial HTTP error handling
+- [x] Swagger API documentation
+- [ ] API functional testing
+- [ ] Automated testing
 - [ ] Service layer
-- [ ] API testing
 
 ### Phase 4 — Security
 
