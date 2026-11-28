@@ -2,6 +2,9 @@ import sqlite3
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
+from classifier import classify_note, generate_title
+from database.queries import get_categories
+
 
 from database.queries import (
     get_notes,
@@ -17,9 +20,13 @@ router = APIRouter(
 
 
 class NoteInput(BaseModel):
-        title: str = Field(min_length=1)
-        content: str = Field(min_length=1)
-        category_id: int = Field(gt=0)
+    title: str = Field(min_length=1)
+    content: str = Field(min_length=1)
+    category_id: int = Field(gt=0)
+
+
+class CaptureInput(BaseModel):
+    content: str = Field(min_length=1, max_length=4000)
 
 
 @router.get("")
@@ -82,4 +89,42 @@ def remove_note(note_id: int):
                         )
 
         return{"message": "Note deleted successfully"}
+
+@router.post("/capture", status_code=201)
+def capture_note(note: CaptureInput):
+
+    content = note.content.strip()
+
+    if not content:
+        raise HTTPException(
+            status_code=422,
+            detail="Note cannot be empty"
+        )
+
+    category = classify_note(content)
+    title = generate_title(content)
+
+    categories = {
+        row["name"]: row["id"]
+        for row in get_categories()
+    }
+
+    if category not in categories:
+        category = "Inbox"
+
+    category_id = categories.get(category)
+
+    if category_id is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Inbox category not configured"
+        )
+
+    note_id = add_note(title, content, category_id)
+
+    return {
+        "id": note_id,
+        "title": title,
+        "category": category
+    }
 

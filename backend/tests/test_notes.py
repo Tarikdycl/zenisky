@@ -1,22 +1,25 @@
 import sqlite3
 import pytest
 
-from sentinel import HONEYTOKEN
 from pathlib import Path
 from contextlib import closing
 from fastapi.testclient import TestClient
+
 from database import connection
 from main import app
+from sentinel import HONEYTOKEN
 
+
+# TEST ENVIRONMENT
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
+
     monkeypatch.setenv(
         "ZENISKY_API_KEY",
         "test-secret-key"
     )
 
-    test_db = tmp_path / "test.db"
     test_db = tmp_path / "test.db"
 
     monkeypatch.setattr(connection, "DB_PATH", test_db)
@@ -26,21 +29,30 @@ def client(tmp_path, monkeypatch):
     )
 
     with closing(sqlite3.connect(test_db)) as conn:
+
         conn.executescript(schema_path.read_text())
 
-        conn.execute(
+        conn.executemany(
             "INSERT INTO categories (name) VALUES (?)",
-            ("Test Category",)
+            [
+                ("Test Category",),
+                ("Academics",),
+                ("Inbox",)
+            ]
         )
 
         conn.commit()
 
     with TestClient(app) as test_client:
+
         test_client.headers.update({
             "X-Zenisky-Key": "test-secret-key"
         })
+
         yield test_client
 
+
+# SYSTEM TESTS
 
 def test_health(client):
     response = client.get("/health")
@@ -49,11 +61,15 @@ def test_health(client):
 
 def test_categories(client):
     response = client.get("/categories")
+
     assert response.status_code == 200
     assert isinstance(response.json(), list)
 
 
+# CRUD TESTS
+
 def test_note_crud(client):
+
     category_id = client.get("/categories").json()[0]["id"]
 
     # CREATE
@@ -67,9 +83,11 @@ def test_note_crud(client):
 
     # READ
     notes = client.get("/notes").json()
+
     assert len(notes) == 1
-    note_id = notes[0]["id"]
     assert notes[0]["title"] == "Test Note"
+
+    note_id = notes[0]["id"]
 
     # UPDATE
     response = client.put(f"/notes/{note_id}", json={
@@ -89,6 +107,7 @@ def test_note_crud(client):
 
 
 def test_invalid_note(client):
+
     response = client.post("/notes", json={
         "title": "",
         "content": "Invalid note",
@@ -97,31 +116,80 @@ def test_invalid_note(client):
 
     assert response.status_code == 422
 
-# Security measures
+
+# SECURITY TESTS
 
 def test_missing_api_key(client):
+
     del client.headers["X-Zenisky-Key"]
+
     response = client.get("/notes")
+
     assert response.status_code == 401
 
 
 def test_invalid_api_key(client):
+
     response = client.get(
         "/notes",
         headers={"X-Zenisky-Key": "wrong-key"}
     )
+
     assert response.status_code == 401
 
 
 def test_valid_api_key(client):
+
     response = client.get("/notes")
+
     assert response.status_code == 200
 
 
+# SENTINEL TESTS
+
 def test_honeytoken(client, caplog):
+
     response = client.get(
         "/notes",
         headers={"X-Zenisky-Key": HONEYTOKEN}
     )
+
     assert response.status_code == 401
     assert "HONEYTOKEN_TRIGGERED" in caplog.text
+
+
+# AUTOMATIC CLASSIFICATION TESTS
+
+def test_capture_note(client):
+
+    response = client.post("/notes/capture", json={
+        "content": "MTSU discrete exam tomorrow"
+    })
+
+    assert response.status_code == 201
+    assert response.json()["category"] == "Academics"
+
+    notes = client.get("/notes").json()
+
+    assert len(notes) == 1
+    assert notes[0]["category"] == "Academics"
+    assert notes[0]["content"] == "MTSU discrete exam tomorrow"
+
+
+def test_capture_unknown(client):
+
+    response = client.post("/notes/capture", json={
+        "content": "Hello world"
+    })
+
+    assert response.status_code == 201
+    assert response.json()["category"] == "Inbox"
+
+
+def test_capture_empty(client):
+
+    response = client.post("/notes/capture", json={
+        "content": "   "
+    })
+
+    assert response.status_code == 422

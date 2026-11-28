@@ -3,6 +3,9 @@ from security import verify_api_key
 from database.queries import get_categories
 from api.notes import router as notes_router
 
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+
 
 app = FastAPI(
     title="Zenisky API",
@@ -21,3 +24,11 @@ def health_check():
 @app.get("/categories")
 def read_categories():
     return [dict(row) for row in get_categories()]
+
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+app.mount(
+    "/",
+    StaticFiles(directory=FRONTEND_DIR, html=True),
+    name="frontend"
+)
