@@ -837,3 +837,18 @@ Data Science | Machine Learning | Software Engineering
 ---
 
 *Your mind. Your hardware. Your data.*
+
+## Testing
+
+Zenisky uses pytest and FastAPI TestClient for automated API testing.
+
+- Health endpoint testing
+- Category retrieval testing
+- Full note CRUD testing
+- Input validation testing
+- Isolated temporary SQLite databases
+
+Run tests:
+
+    cd backend
+    python -m pytest -v

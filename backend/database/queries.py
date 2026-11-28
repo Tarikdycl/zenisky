@@ -1,40 +1,31 @@
 from .connection import get_connection
-
+from .connection import database_session
 
 def get_categories():
-	conn = get_connection()
-	
-	rows = conn.execute(
-	"SELECT * FROM categories"
-	).fetchall()
-
-	conn.close()
-
-	return rows
+	with database_session() as conn:
+		return conn.execute("SELECT * FROM categories").fetchall()
 
 
 
 def add_note(title, content, category_id):
-	conn = get_connection()
+	with database_session() as conn:
 
-	conn.execute("""
+		cursor = conn.execute("""
 	INSERT INTO notes(title,content, category_id)
 	VALUES (?,?,?)
 	""", (title, content, category_id))
 
-	conn.commit()
-	conn.close()
-
+		return cursor.lastrowid
 
 
 def get_notes():
-	conn = get_connection()
+	with database_session() as conn:
 
-	rows = conn.execute(
+		return conn.execute(
 	"""
 	SELECT notes.id, notes.title, notes.content,
 		categories.name AS category,
-		notes.created_at
+		notes.created_at, notes.updated_at
 	FROM notes
 	JOIN categories
 	ON notes.category_id = categories.id
@@ -42,15 +33,11 @@ def get_notes():
 	"""
 	).fetchall()
 
-	conn.close()
-
-	return rows
-
 
 def update_note(note_id, title, content, category_id):
-	conn = get_connection()
+	with database_session() as conn:
 
-	cursor = conn.execute(
+		cursor = conn.execute(
 	"""
 	UPDATE notes
 	SET title= ?,
@@ -61,20 +48,15 @@ def update_note(note_id, title, content, category_id):
 	""",
 	 (title, content, category_id, note_id))
 	
-	conn.commit()
-	conn.close()
-
-	return cursor.rowcount
+		return cursor.rowcount
 
 
 def delete_note(note_id):
-	conn = get_connection()
+	with database_session() as conn:
 
-	cursor = conn.execute(
+		cursor = conn.execute(
 	"DELETE FROM notes WHERE id = ?",
 	(note_id,)
 	)
-	conn.commit()
-	conn.close()
-
-	return cursor.rowcount
+	
+		return cursor.rowcount
