@@ -5,6 +5,12 @@ from pydantic import BaseModel, Field
 from classifier import classify_note, generate_title
 from database.queries import get_categories
 
+import os
+
+from intelligence import(
+    analyze_with_fallback,
+    NoteAnalysis
+)
 
 from database.queries import (
     get_notes,
@@ -90,6 +96,7 @@ def remove_note(note_id: int):
 
         return{"message": "Note deleted successfully"}
 
+
 @router.post("/capture", status_code=201)
 def capture_note(note: CaptureInput):
 
@@ -101,30 +108,55 @@ def capture_note(note: CaptureInput):
             detail="Note cannot be empty"
         )
 
-    category = classify_note(content)
-    title = generate_title(content)
-
     categories = {
         row["name"]: row["id"]
         for row in get_categories()
     }
 
-    if category not in categories:
-        category = "Inbox"
-
-    category_id = categories.get(category)
-
-    if category_id is None:
+    if "Inbox" not in categories:
         raise HTTPException(
             status_code=503,
             detail="Inbox category not configured"
         )
 
-    note_id = add_note(title, content, category_id)
+    if os.getenv("ZENISKY_LLM_ENABLED") == "1":
+        analysis, source = analyze_with_fallback(
+            content,
+            list(categories.keys())
+        )
+    else:
+        category = classify_note(content)
+
+        if category not in categories:
+            category = "Inbox"
+
+        analysis = NoteAnalysis(
+            title=generate_title(content),
+            category=category,
+            summary=content[:240],
+            tags=[],
+            suggested_tasks=[]
+        )
+
+        source = "rule_based"
+
+    category_id = categories[analysis.category]
+
+    try:
+        note_id = add_note(
+            analysis.title,
+            content,
+            category_id
+        )
+
+    except sqlite3.IntegrityError:
+        raise HTTPException(
+            status_code=409,
+            detail="Database constraint violation"
+        )
 
     return {
         "id": note_id,
-        "title": title,
-        "category": category
+        **analysis.model_dump(),
+        "source": source
     }
-
