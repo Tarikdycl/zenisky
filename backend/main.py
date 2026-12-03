@@ -6,6 +6,8 @@ from api.notes import router as notes_router
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 
+from api.tasks import router as tasks_router
+
 
 app = FastAPI(
     title="Zenisky API",
@@ -14,6 +16,7 @@ app = FastAPI(
 )
 
 app.include_router(notes_router)
+app.include_router(tasks_router)
 
 
 @app.get("/health")
